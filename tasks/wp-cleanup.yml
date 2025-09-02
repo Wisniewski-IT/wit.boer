@@ -1,0 +1,116 @@
+---
+#TODO: add check
+# - name: "AEDAR:  delete default page"
+#   shell: wp post delete 1 --force
+#   args:
+#     chdir: "{{ webroot }}/{{ inventory_hostname }}"
+#   become_user: www-data
+
+# - name: "AEDAR: delete default post"
+#   shell: wp post delete 2 --force
+#   args:
+#    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+#   become_user: www-data
+
+- name: check if wordpress theme exists
+  include_tasks: aedar-check-installed.yml
+
+# remove plugins
+- name: Capture plugins to delete
+  find:
+    paths: "{{ webroot }}/{{ inventory_hostname }}/wp-content/plugins"
+    file_type: directory
+  register: found_plugins
+
+- name: Capture plugin translations to delete
+  find:
+    paths: "{{ webroot }}/{{ inventory_hostname }}/wp-content/languages/plugins"
+    file_type: file
+  register: found_plugin_translations
+
+- name: Display found_plugins
+  ansible.builtin.debug:
+    msg: "{{ item.path }}"
+  loop: "{{ found_plugins.files }}"
+  when: wit_devmode and "found_plugins['files']|length > 0"
+
+- name: Delete Hello Dolly
+  file:
+    path: "{{ webroot }}/{{ inventory_hostname }}/wp-content/plugins/hello.php"
+    state: absent
+
+- name: Delete plugins
+  file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ found_plugins.files }}"
+  when: "found_plugins['files']|length > 0"
+
+- name: Delete plugin translations
+  file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ found_plugin_translations.files }}"
+  when: "found_plugin_translations['files']|length > 0"
+
+
+# remove themes
+- block:
+    - name: Capture themes to delete
+      find:
+        paths: "{{ webroot }}/{{ inventory_hostname }}/wp-content/themes"
+        file_type: directory
+      register: found_themes
+
+    - name: Build keep theme lists
+      set_fact:
+        keep_inactive: "{{ (themes_inactive is defined and themes_inactive != 'none' and themes_inactive|trim != '') | ternary(themes_inactive.split(' '), []) }}"
+        keep_active: "{{ (themes_active is defined and themes_active|trim != '') | ternary(themes_active.split(' '), []) }}"
+        keep_themes: "{{ (keep_inactive | default([])) + (keep_active | default([])) }}"
+
+    - name: Capture theme translations to delete
+      find:
+        paths: "{{ webroot }}/{{ inventory_hostname }}/wp-content/languages/themes"
+        file_type: file
+      register: found_theme_translations
+
+    - name: Display found_themes
+      ansible.builtin.debug:
+        msg: "{{ item.path }}"
+      loop: "{{ found_themes.files }}"
+      when: wit_devmode and "found_themes['files']|length > 0"
+
+    - name: Delete themes
+      file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ found_themes.files }}"
+      when:
+        - "found_themes['files']|length > 0"
+        - "(item.path | basename) not in keep_themes"
+
+    - name: Delete theme translations
+      file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ found_theme_translations.files }}"
+      when: "found_theme_translations['files']|length > 0"
+  when: wp_theme_exists.stat.exists == False
+
+- name: Register wit.aedar as cleaned in {{ wit_wp_ini_file }}
+  community.general.ini_file:
+    path: "{{ webroot }}/{{ inventory_hostname }}/{{ wit_wp_ini_file }}"
+    section: boer
+    option: cleaned
+    value: true
+    mode: '0600'
+    state: present
+    exclusive: true
+
+# remove payload
+- name: removing payload file used during setup
+  ansible.builtin.file:
+    path: "{{ webroot }}/{{ inventory_hostname }}/{{ wp_payload_dirname }}"
+    state: absent
+  when: not (skip_payload_cleanup | default(false))
+#  ignore_errors: true

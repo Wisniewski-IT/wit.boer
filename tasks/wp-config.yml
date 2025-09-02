@@ -1,0 +1,8 @@
+---
+#TODO: add check
+- name: configure mailer
+  include_tasks: wp-config-mailer.yml
+
+#TODO: add check
+- name: configure login
+  include_tasks: wp-config-login.yml

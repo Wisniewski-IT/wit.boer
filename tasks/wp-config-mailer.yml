@@ -1,0 +1,16 @@
+---
+#TODO: add check if file exists and if config is to be replaced or added
+- name: insert mailer configuration
+  blockinfile:
+    path: "{{ webroot }}/{{ inventory_hostname }}/wp-config.php"
+    block: |
+      define( 'SMTP_USER','mailer@witconsult.de' );
+      define( 'SMTP_PASS','' );
+      define( 'SMTP_HOST','mail.witconsult.de' );
+      define( 'SMTP_FROM','mailer@witconsult.de' );
+      define( 'SMTP_NAME2','Bitte nicht antworten!' );
+      define( 'SMTP_PORT','587' );
+      define( 'SMTP_SECURE','tls' );
+      define( 'SMTP_AUTH', true );
+      define( 'SMTP_DEBUG', 0 );
+    insertbefore: /* That's all, stop editing!

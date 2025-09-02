@@ -1,0 +1,2 @@
+# change user:
+# wp user update holzbeadmin --display_name=HolzAdmin --user_pass=

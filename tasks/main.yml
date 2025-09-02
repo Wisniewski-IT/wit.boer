@@ -1,8 +1,31 @@
 ---
-# tasks file for wit.
+# tasks file for wit.boer
 
 - name: Import DNS hostip check from wit.dnstools
   ansible.builtin.include_role:
     name: wit.dnstools
     tasks_from: checkhostip
-  when: not (common_skip_dns_check | default(false) | bool)
+  when: not (common_skip_dns_check | default(false))
+
+- name: Include wit.wordpress role, required for wit.boer
+  ansible.builtin.include_role:
+    name: wit.wordpress
+
+- name: clean up site
+  include_tasks: wp-cleanup.yml
+  when: ((witwp_maintenance | default('keep')) == "aedar") or ((witwp_status | default('init')) == "init") and not ((witwp_maintenance | default('keep')) == "remove")
+
+- name: install aedar themes and plugins
+  include_tasks: wp-addons.yml
+  when: ((witwp_maintenance | default('keep')) == "aedar") or ((witwp_status | default('init')) == "init") and not ((witwp_maintenance | default('keep')) == "remove")
+
+# ADD CHECK! (ini) Requires wps-hide-login!
+- name: configure site
+  include_tasks: wp-config.yml
+  when: ((witwp_maintenance | default('keep')) == "aedar") or ((witwp_status | default('init')) == "init") and not ((witwp_maintenance | default('keep')) == "remove")
+
+# Flush handlers so Apache restarts after config changes
+- name: Flush handlers to apply web changes immediately
+  meta: flush_handlers
+
+#TODO LOG IN AND CHANGE ADMIN PASSWORD

@@ -1,0 +1,11 @@
+---
+#TODO: add check
+- name: "setting default login to: {{ inventory_hostname }}/{{ login_page }}"
+  shell: "wp option update whl_page {{ login_page }}"
+  args:
+    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+  become: yes
+  #become: yes
+  become_user: www-data
+  register: wp_option_update
+  changed_when: "'unchanged' not in wp_option_update.stdout | lower"

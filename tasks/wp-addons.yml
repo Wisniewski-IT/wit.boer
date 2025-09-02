@@ -1,0 +1,133 @@
+---
+#TODO: add check for correct theme
+- name: check if wordpress theme exists
+  include_tasks: aedar-check-installed.yml
+
+- name: check if payload directory exists
+  stat:
+    path: "{{ webroot }}/{{ inventory_hostname }}/{{ wp_payload_dirname }}"
+  register: payload_dir
+
+- name: copying wordpress payload file required for setup
+  copy:
+    src: wpdata/
+    dest: "{{ webroot }}/{{ inventory_hostname }}/{{ wp_payload_dirname }}"
+    owner: www-data
+    group: www-data
+    mode: '0755'
+  when:
+    - wp_theme_exists.stat.exists == False
+    - not payload_dir.stat.exists | default(false)
+
+- name: Check if WordPress is installed
+  command: wp core is-installed
+  args:
+    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+  become: yes
+  become_user: www-data
+  register: wp_installed
+  changed_when: false
+  failed_when: false
+
+- name: Check if wp-config.php exists
+  stat:
+    path: "{{ webroot }}/{{ inventory_hostname }}/wp-config.php"
+  register: wp_config_stat
+  when: wp_installed.rc != 0
+
+- name: Show wp-config.php for troubleshooting
+  slurp:
+    path: "{{ webroot }}/{{ inventory_hostname }}/wp-config.php"
+  register: wp_config_content
+  when: wp_installed.rc != 0 and wp_config_stat.stat.exists | default(false)
+  changed_when: false
+
+- name: Debug wp-config.php content (base64 decoded)
+  debug:
+    msg: "{{ wp_config_content.content | b64decode }}"
+  when: wp_installed.rc != 0 and wp_config_stat.stat.exists | default(false) and wit_devmode | default(false)
+  changed_when: false
+
+- name: Get currently active theme
+  command: wp theme list --status=active --field=stylesheet
+  args:
+    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+  become: yes
+  become_user: www-data
+  register: wp_active_theme
+  changed_when: false
+  when: wp_installed.rc == 0
+  failed_when: false
+
+- name: "installing inactive themes {{ themes_inactive }} for {{ inventory_hostname }}"
+  shell: "wp theme is-installed {{ item }} || wp theme install {{ item }}"
+  args:
+    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+  become: yes
+  become_user: www-data
+  with_items: "{{ themes_inactive.split() }}"
+  when:
+    - wp_installed.rc == 0
+    - wp_theme_exists.stat.exists == False
+    - themes_inactive is defined
+    - (themes_inactive | trim | length) > 0
+    - themes_inactive != "none"
+  register: theme_inactive_install
+  changed_when: "'is not installed' in theme_inactive_install.stdout or 'Installing' in theme_inactive_install.stdout"
+
+- name: "installing active theme {{ themes_active }} for {{ inventory_hostname }}"
+  shell: |
+    if wp theme is-installed {{ item }}; then
+      if ! wp theme status {{ item }} | grep -q 'Active'; then
+        wp theme activate {{ item }}
+      fi
+    else
+      wp theme install {{ item }} --activate
+    fi
+  args:
+    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+  become: yes
+  become_user: www-data
+  with_items: "{{ themes_active.split(' ') }}"
+  when: (wp_installed.rc == 0) and (wp_theme_exists.stat.exists == False)
+  register: theme_active_install
+  changed_when: "('Installing' in theme_active_install.stdout) or ('Activating' in theme_active_install.stdout)"
+
+#TODO: add check
+- name: "install active plugins for {{ inventory_hostname }}"
+  shell: "wp plugin is-installed '{{ item }}' || wp plugin install '{{ item }}' --activate"
+  args:
+    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+  become: yes
+  become_user: www-data
+  with_items: "{{ plugins_active.split() }}"
+  when:
+    - wp_installed.rc == 0
+    - plugins_active is defined
+    - (plugins_active | trim | length) > 0
+  register: plugins_active_install
+  changed_when: "('Installing' in plugins_active_install.stdout) or ('Activating' in plugins_active_install.stdout) or ('is not installed' in plugins_active_install.stdout)"
+  failed_when: >
+    (plugins_active_install.rc | default(0)) != 0 and
+    ('Invalid plugin slug' not in (plugins_active_install.stderr | default(''))) and
+    ('could not be found' not in (plugins_active_install.stderr | default('')))
+
+#TODO: add check
+- name: "install inactive plugins for {{ inventory_hostname }}"
+  shell: "wp plugin is-installed '{{ item }}' || wp plugin install '{{ item }}'"
+  args:
+    chdir: "{{ webroot }}/{{ inventory_hostname }}"
+  become: yes
+  become_user: www-data
+  with_items: "{{ plugins_inactive.split() }}"
+  when:
+    - wp_installed.rc == 0
+    - plugins_inactive is defined
+    - (plugins_inactive | trim | length) > 0
+  register: plugins_inactive_install
+  changed_when: "('Installing' in plugins_inactive_install.stdout) or ('is not installed' in plugins_inactive_install.stdout)"
+  failed_when: >
+    (plugins_inactive_install.rc | default(0)) != 0 and
+    ('Invalid plugin slug' not in (plugins_inactive_install.stderr | default(''))) and
+    ('could not be found' not in (plugins_inactive_install.stderr | default('')))
+

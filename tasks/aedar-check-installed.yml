@@ -1,0 +1,12 @@
+- name: Determine active theme candidate
+  set_fact:
+    active_theme_candidate: "{{ (themes_active is defined and themes_active|trim != '') | ternary(themes_active.split(' ')[0], 'twentytwentyone') }}"
+
+- name: Normalize active theme slug from candidate (strip path and .zip)
+  set_fact:
+    active_theme_slug: "{{ active_theme_candidate | basename | regex_replace('\\.zip$', '') }}"
+
+- name: "check if active theme exists at {{ webroot }}/{{ inventory_hostname }}"
+  stat:
+    path: "{{ webroot }}/{{ inventory_hostname }}/wp-content/themes/{{ active_theme_slug }}/style.css"
+  register: wp_theme_exists
