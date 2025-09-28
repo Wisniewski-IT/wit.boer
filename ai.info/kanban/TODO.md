@@ -1,0 +1,4 @@
+- [ ] Plugin for Authentik login
+- [ ] change default permalink setting to post name (https://domain.com/postname/)
+- [ ] create default pages
+- [ ] change "read" settings to static and assign default pages
