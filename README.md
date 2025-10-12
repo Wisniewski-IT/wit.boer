@@ -1,37 +1,74 @@
-# wit.ansible-tpl
+# wit.boer
 
-Minimal Ansible template for building reusable roles and playbooks with Molecule testing and Galaxy-ready metadata.
-You can find roles created with this template at my GitHub page [Wisniewski IT Solutions](https://github.com/ManfredWisniewski?tab=repositories)
+WordPress site management role that extends `wit.wordpress` with Aedar-specific themes, plugins, and configurations.
 
 ## Features
-- **Role-first layout** under `roles/` with Galaxy metadata.
-- **Molecule** scenario `default/` for lint, converge, verify, idempotence.
-- **Collections/roles management** via Galaxy requirements.
-- **Make targets** (optional) for common tasks.
-- **GitHub Actions-ready** for running Molecule tests in CI.
+- Automated WordPress site cleanup and configuration
+- Theme and plugin installation/management
+- Integration with DNS tools for domain validation
+- Custom login page configuration
+- Requires structured host_vars for each managed site
 
 ## Requirements
 - Ansible >= 2.15
 - Python >= 3.10
-- Molecule + Docker (for local tests)
+- `wit.wordpress` role (included automatically)
+- `wit.dnstools` role (for DNS validation)
 
-## Project structure
-- `roles/<your_role>/` — role code.
-- `roles/<your_role>/meta/main.yml` — Galaxy info.
-- `roles/<your_role>/molecule/default/` — Molecule scenario.
+## Host Variables Structure
 
-## Quickstart
-- Clone this repository using the template functionality and give it your name `your_role/`.
-- Declare dependencies in:
-  - `your_role/meta/main.yml` (role deps, if truly required)
-- Install deps:
-  ```bash
-  ansible-galaxy install -r requirements.yml
-  ```
-- Add some logic to `your_role/tasks/main.yml`.
+**REQUIRED:** Each host must have a `host_vars/{{ inventory_hostname }}/vars.yml` file with the following structure:
+
+```yaml
+---
+# Server configuration
+hostip: "1.2.3.4"                              # IP address for DNS validation
+wp_core_locale: "{{ wp_core_locale_default }}" # WordPress locale
+webroot: "{{ webroot_apache_default }}"        # Web root path (optional)
+
+# Site metadata
+title: "Site Title"
+run_certbot: true                              # Enable SSL certificate
+apache_configure_server: false                 # Server-level Apache config
+
+# WordPress admin
+admin_email: "{{ email_admin_default }}"
+admin: "{{ vault_admin }}"                     # From vault
+initial_password: "{{ vault_initial_password }}" # From vault
+
+# Themes and plugins
+themes_inactive: ""                            # Themes to deactivate
+themes_active: "./wpdata/theme.zip"           # Theme to activate
+plugins_inactive: "{{ plugins_inactive_default }}"
+plugins_active: "{{ plugins_active_default }}"
+login_page: "admin"                            # Custom login URL
+
+# Database configuration (from vault)
+dbname: "{{ vault_dbname }}"
+dbuser: "{{ vault_dbuser }}"
+dbpass: "{{ vault_dbpass }}"
+dbhost: "{{ vault_dbhost }}"
+dbprefix: "{{ vault_dbprefix }}"
+
+# DNS records (optional, for wit.dnstools)
+dns_domain: "{{ inventory_hostname }}"
+dns_records_to_update:
+  - hostname: "@"
+    type: "A"
+    destination: "{{ hostip }}"
+    ttl: "300"
+  - hostname: "www"
+    type: "A"
+    destination: "{{ hostip }}"
+    ttl: "300"
+```
+
+A template is available at `host_vars/.tpl/vars.yml`.
+
 ## Variables
-- Put shared defaults in `your_role/defaults/main.yml`.
-- Keep variables modular and prefixed, e.g. `your_role_*`.
+- `login_page`: Custom WordPress login URL (default: `wp-login.php`)
+- `witwp_maintenance`: Maintenance mode (`keep`, `aedar`, `remove`)
+- `common_skip_dns_check`: Skip DNS validation (default: `false`)
 
 ## Testing (Molecule)
 - Scenario at `your_role/molecule/default/`.

@@ -97,16 +97,6 @@
       when: "found_theme_translations['files']|length > 0"
   when: wp_theme_exists.stat.exists == False
 
-- name: Register wit.aedar as cleaned in {{ wit_wp_ini_file }}
-  community.general.ini_file:
-    path: "{{ webroot }}/{{ inventory_hostname }}/{{ wit_wp_ini_file }}"
-    section: boer
-    option: cleaned
-    value: true
-    mode: '0600'
-    state: present
-    exclusive: true
-
 # remove payload
 - name: removing payload file used during setup
   ansible.builtin.file:

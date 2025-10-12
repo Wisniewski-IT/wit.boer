@@ -1,3 +1,4 @@
 ---
 # defaults file for wit.boer
 login_page: "wp-login.php"
+wp_payload_dirname: "wpdata"
