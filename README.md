@@ -43,6 +43,14 @@ plugins_inactive: "{{ plugins_inactive_default }}"
 plugins_active: "{{ plugins_active_default }}"
 login_page: "admin"                            # Custom login URL
 
+# WordPress site copy (optional)
+wp_copy: "source-site.com"                    # Source site to copy from (default: "none")
+wp_copy_force: false                          # Force copy, delete target first (default: false)
+wp_copy_source: "localhost"                   # Source host (default: "localhost")
+wp_copy_dbname: "target_dbname"               # Target database name
+wp_copy_dbuser: "target_dbuser"               # Target database user
+wp_copy_dbpass: "target_dbpass"               # Target database password
+
 # Database configuration (from vault)
 dbname: "{{ vault_dbname }}"
 dbuser: "{{ vault_dbuser }}"
@@ -69,6 +77,7 @@ A template is available at `host_vars/.tpl/vars.yml`.
 - `login_page`: Custom WordPress login URL (default: `wp-login.php`)
 - `witwp_maintenance`: Maintenance mode (`keep`, `aedar`, `remove`)
 - `common_skip_dns_check`: Skip DNS validation (default: `false`)
+- `wp_copy_force`: Force WordPress site copy by deleting target directory and database first (default: `false`). When enabled, the copy task will proceed even if the target site already exists.
 
 ## Testing (Molecule)
 - Scenario at `your_role/molecule/default/`.

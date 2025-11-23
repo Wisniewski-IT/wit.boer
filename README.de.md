@@ -1,38 +1,83 @@
-# wit.ansible-tpl (Deutsch)
+# wit.boer
 
-Minimales Ansible-Template zum Erstellen wiederverwendbarer Rollen und Playbooks mit Molecule-Tests und Galaxy‑fähigen Metadaten.
-Einige Rollen, die mit dieser Vorlage erstellt wurden gibt es hier: [Wisniewski IT Solutions](https://github.com/ManfredWisniewski?tab=repositories)
+WordPress-Site-Management-Rolle, die `wit.wordpress` mit Aedar-spezifischen Themes, Plugins und Konfigurationen erweitert.
 
 ## Funktionen
-- **Rollenfokussiertes Layout** unter `roles/` mit Galaxy‑Metadaten.
-- **Molecule**‑Szenario `default/` für Lint, Converge, Verify, Idempotence.
-- **Collections/Rollen‑Verwaltung** über Galaxy‑Requirements.
-- **Make‑Targets** (optional) für gängige Aufgaben.
-- **GitHub Actions‑bereit** zum Ausführen von Molecule‑Tests im CI.
+- Automatisierte WordPress-Site-Bereinigung und -Konfiguration
+- Theme- und Plugin-Installation/Verwaltung
+- Integration mit DNS-Tools für Domain-Validierung
+- Benutzerdefinierte Login-Seiten-Konfiguration
+- Erfordert strukturierte host_vars für jede verwaltete Site
 
 ## Voraussetzungen
 - Ansible >= 2.15
 - Python >= 3.10
-- Molecule + Docker (für lokale Tests)
+- `wit.wordpress`-Rolle (wird automatisch eingebunden)
+- `wit.dnstools`-Rolle (für DNS-Validierung)
 
-## Projektstruktur
-- `roles/<your_role>/` — Rollencode.
-- `roles/<your_role>/meta/main.yml` — Galaxy‑Infos.
-- `roles/<your_role>/molecule/default/` — Molecule‑Szenario.
+## Host-Variablenstruktur
 
-## Schnellstart
-- Klone dieses Repository über die Template‑Funktion und gib ihm deinen Rollennamen `your_role/`.
-- Deklariere Abhängigkeiten in:
-  - `your_role/meta/main.yml` (Rollendependencies, nur wenn wirklich nötig)
-- Abhängigkeiten installieren:
-  ```bash
-  ansible-galaxy install -r requirements.yml
-  ```
-- Füge Logik in `your_role/tasks/main.yml` hinzu.
+**ERFORDERLICH:** Jeder Host muss eine `host_vars/{{ inventory_hostname }}/vars.yml`-Datei mit der folgenden Struktur haben:
+
+```yaml
+---
+# Serverkonfiguration
+hostip: "1.2.3.4"                              # IP-Adresse für DNS-Validierung
+wp_core_locale: "{{ wp_core_locale_default }}" # WordPress-Sprache
+webroot: "{{ webroot_apache_default }}"        # Web-Root-Pfad (optional)
+
+# Site-Metadaten
+title: "Site Title"
+run_certbot: true                              # SSL-Zertifikat aktivieren
+apache_configure_server: false                 # Server-Level-Apache-Konfiguration
+
+# WordPress-Admin
+admin_email: "{{ email_admin_default }}"
+admin: "{{ vault_admin }}"                     # Aus Vault
+initial_password: "{{ vault_initial_password }}" # Aus Vault
+
+# Themes und Plugins
+themes_inactive: ""                            # Themes deaktivieren
+themes_active: "./wpdata/theme.zip"           # Theme aktivieren
+plugins_inactive: "{{ plugins_inactive_default }}"
+plugins_active: "{{ plugins_active_default }}"
+login_page: "admin"                            # Benutzerdefinierte Login-URL
+
+# WordPress-Site-Kopie (optional)
+wp_copy: "source-site.com"                    # Quell-Site zum Kopieren (Standard: "none")
+wp_copy_force: false                          # Kopie erzwingen, Ziel zuerst löschen (Standard: false)
+wp_copy_source: "localhost"                   # Quell-Host (Standard: "localhost")
+wp_copy_dbname: "target_dbname"               # Zieldatenbankname
+wp_copy_dbuser: "target_dbuser"               # Zieldatenbankbenutzer
+wp_copy_dbpass: "target_dbpass"               # Zieldatenbankpasswort
+
+# Datenbankkonfiguration (aus Vault)
+dbname: "{{ vault_dbname }}"
+dbuser: "{{ vault_dbuser }}"
+dbpass: "{{ vault_dbpass }}"
+dbhost: "{{ vault_dbhost }}"
+dbprefix: "{{ vault_dbprefix }}"
+
+# DNS-Einträge (optional, für wit.dnstools)
+dns_domain: "{{ inventory_hostname }}"
+dns_records_to_update:
+  - hostname: "@"
+    type: "A"
+    destination: "{{ hostip }}"
+    ttl: "300"
+  - hostname: "www"
+    type: "A"
+    destination: "{{ hostip }}"
+    ttl: "300"
+```
+
+Eine Vorlage ist unter `host_vars/.tpl/vars.yml` verfügbar.
 
 ## Variablen
-- Gemeinsame Defaults in `your_role/defaults/main.yml` ablegen.
-- Variablen modular halten und präfixen, z. B. `your_role_*`.
+- `login_page`: Benutzerdefinierte WordPress-Login-URL (Standard: `wp-login.php`)
+- `witwp_maintenance`: Wartungsmodus (`keep`, `aedar`, `remove`)
+- `common_skip_dns_check`: DNS-Validierung überspringen (Standard: `false`)
+- `wp_copy_force`: WordPress-Site-Kopie erzwingen, indem Zielverzeichnis und Datenbank zuerst gelöscht werden (Standard: `false`). Wenn aktiviert, wird die Kopieraufgabe ausgeführt, auch wenn die Ziel-Site bereits vorhanden ist.
 
 ## Testen (Molecule)
 - Szenario unter `your_role/molecule/default/`.
