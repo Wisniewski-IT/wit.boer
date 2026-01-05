@@ -15,18 +15,30 @@
 - name: check if wordpress theme exists
   include_tasks: aedar-check-installed.yml
 
+# Skip cleanup if requested or if WordPress is already configured
+- name: Check if cleanup should be skipped
+  ansible.builtin.debug:
+    msg: "Skipping cleanup - skip_cleanup={{ skip_cleanup | default(false) }}, wp_installed={{ wp_installed | default(false) }}"
+  when: (skip_cleanup | default(false)) or (wp_installed | default(false))
+
 # remove plugins
 - name: Capture plugins to delete
   find:
     paths: "{{ webroot }}/{{ inventory_hostname }}/wp-content/plugins"
     file_type: directory
   register: found_plugins
+  when: 
+    - not (skip_cleanup | default(false))
+    - not (wp_installed | default(false))
 
 - name: Capture plugin translations to delete
   find:
     paths: "{{ webroot }}/{{ inventory_hostname }}/wp-content/languages/plugins"
     file_type: file
   register: found_plugin_translations
+  when: 
+    - not (skip_cleanup | default(false))
+    - not (wp_installed | default(false))
 
 - name: Display found_plugins
   ansible.builtin.debug:
@@ -38,20 +50,29 @@
   file:
     path: "{{ webroot }}/{{ inventory_hostname }}/wp-content/plugins/hello.php"
     state: absent
+  when: 
+    - not (skip_cleanup | default(false))
+    - not (wp_installed | default(false))
 
 - name: Delete plugins
   file:
     path: "{{ item.path }}"
     state: absent
   loop: "{{ found_plugins.files }}"
-  when: "found_plugins['files']|length > 0"
+  when: 
+    - "found_plugins['files']|length > 0"
+    - not (skip_cleanup | default(false))
+    - not (wp_installed | default(false))
 
 - name: Delete plugin translations
   file:
     path: "{{ item.path }}"
     state: absent
   loop: "{{ found_plugin_translations.files }}"
-  when: "found_plugin_translations['files']|length > 0"
+  when: 
+    - "found_plugin_translations['files']|length > 0"
+    - not (skip_cleanup | default(false))
+    - not (wp_installed | default(false))
 
 
 # remove themes
@@ -95,7 +116,10 @@
         state: absent
       loop: "{{ found_theme_translations.files }}"
       when: "found_theme_translations['files']|length > 0"
-  when: wp_theme_exists.stat.exists == False
+  when: 
+    - wp_theme_exists.stat.exists == False
+    - not (skip_cleanup | default(false))
+    - not (wp_installed | default(false))
 
 # remove payload
 - name: removing payload file used during setup

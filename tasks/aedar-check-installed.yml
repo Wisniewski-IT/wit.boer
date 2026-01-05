@@ -10,3 +10,18 @@
   stat:
     path: "{{ webroot }}/{{ inventory_hostname }}/wp-content/themes/{{ active_theme_slug }}/style.css"
   register: wp_theme_exists
+
+- name: Check if WordPress is already installed and configured
+  stat:
+    path: "{{ webroot }}/{{ inventory_hostname }}/wp-config.php"
+  register: wp_config_exists
+
+- name: Check if WordPress has plugins (indicates installed site)
+  stat:
+    path: "{{ webroot }}/{{ inventory_hostname }}/wp-content/plugins"
+  register: wp_plugins_dir
+
+- name: Set wp_installed fact based on configuration status
+  set_fact:
+    wp_installed: "{{ wp_config_exists.stat.exists and wp_plugins_dir.stat.exists and wp_theme_exists.stat.exists }}"
+  when: wp_config_exists.stat is defined and wp_plugins_dir.stat is defined and wp_theme_exists.stat is defined
