@@ -6,7 +6,7 @@
     path: "{{ playbook_dir }}/host_vars/{{ inventory_hostname }}/vars.yml"
   register: host_vars_check
   delegate_to: localhost
-  become: no
+  become: false
 
 - name: Fail if host_vars/vars.yml is missing
   ansible.builtin.fail:
@@ -24,18 +24,32 @@
   ansible.builtin.include_role:
     name: wit.wordpress
 
+- name: Create/Update Apache vhosts and certificates using wit.apache-hosts
+  ansible.builtin.include_role:
+    name: wit.apache-hosts
+  tags: certbot
+  when:
+    - run_certbot | default(false) | bool
+    - (witwp_maintenance | default('none')) != 'remove'
+
 - name: clean up site
   include_tasks: wp-cleanup.yml
-  when: ((witwp_maintenance | default('keep')) == "aedar") or ((witwp_status | default('init')) == "init") and not ((witwp_maintenance | default('keep')) == "remove")
+  when:
+    - (witwp_maintenance | default('keep')) != 'remove'
+    - ((witwp_maintenance | default('keep')) == 'aedar') or ((witwp_status | default('init')) == 'init')
 
 - name: install aedar themes and plugins
   include_tasks: wp-addons.yml
-  when: ((witwp_maintenance | default('keep')) == "aedar") or ((witwp_status | default('init')) == "init") and not ((witwp_maintenance | default('keep')) == "remove")
+  when:
+    - (witwp_maintenance | default('keep')) != 'remove'
+    - ((witwp_maintenance | default('keep')) == 'aedar') or ((witwp_status | default('init')) == 'init')
 
 # ADD CHECK! (ini) Requires wps-hide-login!
 - name: configure site
   include_tasks: wp-config.yml
-  when: ((witwp_maintenance | default('keep')) == "aedar") or ((witwp_status | default('init')) == "init") and not ((witwp_maintenance | default('keep')) == "remove")
+  when:
+    - (witwp_maintenance | default('keep')) != 'remove'
+    - ((witwp_maintenance | default('keep')) == 'aedar') or ((witwp_status | default('init')) == 'init')
 
 # Flush handlers so Apache restarts after config changes
 - name: Flush handlers to apply web changes immediately
