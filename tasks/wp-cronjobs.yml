@@ -1,0 +1,24 @@
+---
+### Add daily wpcli update cronjobs, staggered per site
+
+- name: compute per-site cron offset
+  ansible.builtin.set_fact:
+    wp_update_cron_offset: "{{ ansible_play_hosts.index(inventory_hostname) * wp_update_cron_interval_minutes | int }}"
+
+- name: add daily cronjob - update wordpress plugins
+  ansible.builtin.cron:
+    name: "wordpress {{ inventory_hostname }} - update plugins"
+    user: www-data
+    hour: "{{ wp_update_cron_start_hour | int + wp_update_cron_offset | int // 60 }}"
+    minute: "{{ wp_update_cron_offset | int % 60 }}"
+    job: "/usr/local/bin/wp --path={{ webroot }}/{{ inventory_hostname }} plugin update --all"
+    state: "{{ ((witwp_maintenance | default('none')) == 'remove') | ternary('absent', 'present') }}"
+
+- name: add daily cronjob - update wordpress themes
+  ansible.builtin.cron:
+    name: "wordpress {{ inventory_hostname }} - update themes"
+    user: www-data
+    hour: "{{ wp_update_cron_start_hour | int + wp_update_cron_offset | int // 60 }}"
+    minute: "{{ wp_update_cron_offset | int % 60 }}"
+    job: "/usr/local/bin/wp --path={{ webroot }}/{{ inventory_hostname }} theme update --all"
+    state: "{{ ((witwp_maintenance | default('none')) == 'remove') | ternary('absent', 'present') }}"

@@ -1,4 +1,14 @@
 ---
 # defaults file for wit.boer
+
+# Supported site types: wordpress, html
+site_type: "wordpress"
+
 login_page: "wp-login.php"
 wp_payload_dirname: "wpdata"
+
+# Daily wpcli update cronjobs (plugins + themes)
+# Jobs are staggered per site, starting at wp_update_cron_start_hour
+# with wp_update_cron_interval_minutes between sites
+wp_update_cron_start_hour: 1
+wp_update_cron_interval_minutes: 10

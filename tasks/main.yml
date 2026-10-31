@@ -23,24 +23,27 @@
 - name: Include wit.wordpress role, required for wit.boer
   ansible.builtin.include_role:
     name: wit.wordpress
+  when: (site_type | default('wordpress')) == 'wordpress'
 
 - name: Create/Update Apache vhosts and certificates using wit.apache-hosts
   ansible.builtin.include_role:
     name: wit.apache-hosts
   tags: certbot
   when:
-    - run_certbot | default(false) | bool
+    - (run_certbot | default(false) | bool) or forward_site is defined or forward_url is defined
     - (witwp_maintenance | default('none')) != 'remove'
 
 - name: clean up site
   include_tasks: wp-cleanup.yml
   when:
+    - (site_type | default('wordpress')) == 'wordpress'
     - (witwp_maintenance | default('keep')) != 'remove'
     - ((witwp_maintenance | default('keep')) == 'aedar') or ((witwp_status | default('init')) == 'init')
 
 - name: install aedar themes and plugins
   include_tasks: wp-addons.yml
   when:
+    - (site_type | default('wordpress')) == 'wordpress'
     - (witwp_maintenance | default('keep')) != 'remove'
     - ((witwp_maintenance | default('keep')) == 'aedar') or ((witwp_status | default('init')) == 'init')
 
@@ -48,8 +51,17 @@
 - name: configure site
   include_tasks: wp-config.yml
   when:
+    - (site_type | default('wordpress')) == 'wordpress'
     - (witwp_maintenance | default('keep')) != 'remove'
     - ((witwp_maintenance | default('keep')) == 'aedar') or ((witwp_status | default('init')) == 'init')
+
+- name: create wpcli update cronjobs
+  include_tasks: wp-cronjobs.yml
+  tags: wpcli_cron
+  when:
+    - (site_type | default('wordpress')) == 'wordpress'
+    - forward_site is not defined
+    - forward_url is not defined
 
 # Flush handlers so Apache restarts after config changes
 - name: Flush handlers to apply web changes immediately

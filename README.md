@@ -74,6 +74,9 @@ dns_records_to_update:
 A template is available at `host_vars/.tpl/vars.yml`.
 
 ## Variables
+- `site_type`: Site type managed by `wit.boer`: `wordpress` (default) or `html`.
+  - `wordpress` includes `wit.wordpress` and runs the WordPress cleanup, addon, and configuration tasks.
+  - `html` skips all WordPress-specific tasks. Apache vhosts and certificates remain available.
 - `login_page`: Custom WordPress login URL (default: `wp-login.php`)
 - `witwp_maintenance`: Maintenance mode (`keep`, `aedar`, `remove`)
 - `common_skip_dns_check`: Skip DNS validation (default: `false`)
